@@ -1,0 +1,28 @@
+{
+  "name": "clinic-after-hours-agent",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=20"
+  },
+  "scripts": {
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run",
+    "agent:sync": "tsx --env-file=.env.local scripts/sync-agent.ts",
+    "agent:voices": "tsx --env-file=.env.local scripts/list-voices.ts"
+  },
+  "dependencies": {
+    "luxon": "^3.7.2",
+    "resend": "^6.43.0",
+    "retell-sdk": "^6.2.27",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@types/luxon": "^3.7.6",
+    "@types/node": "^22.20.7",
+    "tsx": "^4.23.15",
+    "typescript": "^5.9.3",
+    "vitest": "^5.1.2"
+  }
+}
