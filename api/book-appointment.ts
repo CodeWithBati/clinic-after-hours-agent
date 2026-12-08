@@ -14,6 +14,8 @@ const Args = z.object({
   location: z.enum(LOCATION_KEYS),
   service: z.enum(SERVICE_KEYS),
   name: z.string().trim().min(2).max(100),
+  // Optional here so agent versions published before the call-back flow keep working.
+  callback_time: z.string().trim().max(200).optional(),
   email: z.string().trim().max(254).optional(),
   phone: z.string().trim().max(40).optional(),
   reason: z.string().trim().max(300).optional(),
@@ -50,7 +52,7 @@ export async function POST(request: Request): Promise<Response> {
       return reply({
         ok: false,
         error: "email_invalid",
-        message: "E-mailadressen ser forkert ud. Bed kunden stave den igen, gentag den bogstav for bogstav, og prøv igen. Vil kunden ikke oplyse e-mail, så kald book_appointment uden email.",
+        message: "E-mailadressen ser forkert ud. Bed kunden stave den igen og prøv igen, eller kald book_appointment uden email – klinikken ringer alligevel og bekræfter tiden.",
       });
     }
   }
@@ -95,6 +97,7 @@ export async function POST(request: Request): Promise<Response> {
     phone,
     email,
     reason: a.reason,
+    callbackTime: a.callback_time,
     bookingId: booking.id,
     callId,
     demo: config.demoMode,
@@ -132,14 +135,11 @@ export async function POST(request: Request): Promise<Response> {
 
   log("info", "booked", { callId, calendar: calendar.kind, bookingId: booking.id, patientEmailed, clinicNotified: notice.ok });
 
-  let message: string;
-  if (patientEmailed) {
-    message = `Tiden er booket: ${svc.label} ${whenText} i ${loc.label}. Bekræft det over for kunden, og fortæl at bekræftelsen er sendt til ${email}.`;
-  } else if (email) {
-    message = `Tiden er booket: ${svc.label} ${whenText} i ${loc.label}. Bekræftelsesmailen kunne ikke sendes, så fortæl kunden at tiden er booket, og at klinikken bekræfter den i åbningstiden.`;
-  } else {
-    message = `Tiden er booket: ${svc.label} ${whenText} i ${loc.label}. Bekræft det over for kunden. Der sendes ingen mail, men klinikken har fået besked.`;
-  }
+  const callback = a.callback_time ? ` ${a.callback_time}` : " i telefontiden";
+  let message = `Tiden er reserveret: ${svc.label} ${whenText} i ${loc.label}. Fortæl kunden, at en medarbejder ringer${callback} for at bekræfte tiden.`;
+  if (patientEmailed) message += ` Der er også sendt en mail til ${email}.`;
+  else if (email) message += " Mailen kunne ikke sendes, så sig, at kunden i stedet får tiden bekræftet i telefonen.";
+
   return reply({ ok: true, booking_id: booking.id, spoken: whenText, confirmation_email_sent: patientEmailed, message });
 }
 

@@ -1,7 +1,7 @@
 import { sign } from "retell-sdk";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-const sent: { to: string; subject: string; idempotencyKey: string; attachments?: unknown[] }[] = [];
+const sent: { to: string; subject: string; text: string; idempotencyKey: string; attachments?: unknown[] }[] = [];
 vi.mock("../src/email/send.js", () => ({
   sendEmail: vi.fn(async (_cfg: unknown, email: (typeof sent)[number]) => {
     sent.push(email);
@@ -83,6 +83,31 @@ describe("booking flow", () => {
     expect(sent.map((e) => e.to)).toEqual(["anne.hansen@gmail.com", "clinic@example.com"]);
     expect(sent[0]!.attachments).toHaveLength(1);
     expect(sent[0]!.idempotencyKey).toMatch(/^booking\/demo-[0-9a-f]+\/patient$/);
+  });
+
+  it("reserves without an email and asks the clinic to call back at the wished time", async () => {
+    const avail = (await (
+      await checkAvailability(await signed({ call, args: { location: "dragoer", service: "kiropraktor_opfoelgning", preferred_day: "fredag" } }))
+    ).json()) as { slots: { slot_start: string }[] };
+    const res = await bookAppointment(
+      await signed({
+        call,
+        args: {
+          slot_start: avail.slots[0]!.slot_start,
+          location: "dragoer",
+          service: "kiropraktor_opfoelgning",
+          name: "Ole Jensen",
+          callback_time: "i morgen formiddag",
+        },
+      }),
+    );
+    const booked = (await res.json()) as { ok: boolean; confirmation_email_sent: boolean; message: string };
+    expect(booked).toMatchObject({ ok: true, confirmation_email_sent: false });
+    expect(booked.message).toContain("ringer i morgen formiddag");
+    expect(sent.map((e) => e.to)).toEqual(["clinic@example.com"]);
+    expect(sent[0]!.subject).toMatch(/^Ring og bekræft:/);
+    expect(sent[0]!.text).toContain("Ønsker opkald: i morgen formiddag");
+    expect(sent[0]!.text).not.toContain("E-mail:");
   });
 
   it("asks the agent to re-spell an invalid email instead of booking", async () => {

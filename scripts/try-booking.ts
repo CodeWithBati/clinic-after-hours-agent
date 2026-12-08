@@ -1,16 +1,11 @@
-// Plays the agent: asks for free times, books the first one and triggers both emails.
-// Usage: npm run try:booking -- you@example.com   (BASE_URL defaults to the local server)
+// Plays the agent: asks for free times, reserves the first one and triggers the clinic email.
+// Usage: npm run try:booking [-- you@example.com]  (an address also sends the optional patient email; BASE_URL defaults to local)
 import { sign } from "retell-sdk";
 
 const base = (process.env.BASE_URL || "http://localhost:3000").replace(/\/$/, "");
-const email = process.argv[2];
+const email = process.argv[2] || undefined;
 const key = process.env.RETELL_API_KEY;
 const callId = `local-test-${Date.now()}`;
-
-if (!email) {
-  console.error("Usage: npm run try:booking -- you@example.com");
-  process.exit(1);
-}
 
 // Signs like Retell does when RETELL_API_KEY is set; otherwise the server needs RETELL_SKIP_SIGNATURE_CHECK=true.
 async function tool(path: string, args: Record<string, unknown>): Promise<any> {
@@ -32,11 +27,11 @@ const booked = await tool("book-appointment", {
   location: "valby",
   service,
   name: "Test Testesen",
+  callback_time: "i morgen formiddag",
   email,
   reason: "ondt i lænden",
 });
-console.log(
-  booked?.confirmation_email_sent
-    ? `\nCheck ${email} for the confirmation and CLINIC_NOTIFY_EMAIL for the clinic copy.`
-    : "\nThe booking ran but no confirmation email went out. Check the server output for the Resend error.",
-);
+if (!booked?.ok) process.exit(1);
+console.log("\nCheck CLINIC_NOTIFY_EMAIL for the \"Ring og bekræft\" email.");
+if (email && !booked.confirmation_email_sent) console.log(`No email reached ${email}. Check the server output for the Resend error.`);
+else if (email) console.log(`${email} should also have the reserved time with a calendar file.`);

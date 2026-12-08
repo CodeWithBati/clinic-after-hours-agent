@@ -1,6 +1,6 @@
 # clinic-after-hours-agent
 
-Danish after-hours phone receptionist demo for Kiropraktorerne (kiropraktorerne.dk). A Retell voice agent answers in Danish, finds out why the caller is calling, books a time and sends a confirmation email (with a calendar file) to the caller and a copy to the clinic. It can also take a message (cancellation, question, call-back).
+Danish after-hours phone receptionist demo for Kiropraktorerne (kiropraktorerne.dk). A Retell voice agent answers in Danish, finds out why the caller is calling and reserves a time. It does not ask for an email: it asks when the caller wants to be rung back, and the clinic gets a "Ring og bekræft" email so staff can call and confirm. If the caller asks for an email, they get one with a calendar file. It can also take a message (cancellation, question, call-back).
 
 ```
 Caller ─► phone number ─► Retell agent (da-DK) ──tool calls──► this app on Vercel
@@ -86,7 +86,8 @@ To test locally without Vercel, put your keys in `.env.local` and run two termin
 
 ```bash
 npm run dev                                   # local API on http://localhost:3000
-npm run try:booking -- you@example.com        # checks slots, books the first one, sends both emails
+npm run try:booking                           # checks slots, reserves the first one, emails the clinic
+npm run try:booking -- you@example.com        # same, plus the optional patient email
 ```
 
 `try:booking` signs its requests with `RETELL_API_KEY` when that is set. Otherwise, set `RETELL_SKIP_SIGNATURE_CHECK=true` (it is ignored on the production deployment). Run `BASE_URL=https://<your-app>.vercel.app npm run try:booking -- you@example.com` to test the deployed app the same way.

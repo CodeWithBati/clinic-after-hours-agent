@@ -8,6 +8,8 @@ import { LOCATION_KEYS, SERVICE_KEYS } from "../src/clinic.js";
 import { TIME_OF_DAY } from "../src/time.js";
 
 const AGENT_NAME = "Kiropraktorerne – aftenreceptionist (demo)";
+// Danish first (the default); English lets speech recognition follow a caller who switches.
+const LANGUAGES: AgentCreateParams["language"] = ["da-DK", "en-US"];
 const BEGIN_MESSAGE =
   "Hej, du har ringet til Kiropraktorerne. Klinikken har lukket lige nu, men jeg er klinikkens digitale assistent " +
   "og kan hjælpe dig med at bestille en tid eller give en besked videre. Hvad kan jeg hjælpe med?";
@@ -50,7 +52,7 @@ const tools: NonNullable<LlmCreateParams["general_tools"]> = [
   {
     type: "custom",
     name: "book_appointment",
-    description: "Book den tid, kunden har valgt og bekræftet. Kald den først, når du har navn og har opsummeret aftalen.",
+    description: "Reservér den tid, kunden har valgt og bekræftet. Kald den først, når du har navn og ønsket tidspunkt for opkaldet og har opsummeret aftalen.",
     url: `${baseUrl}/api/book-appointment`,
     ...say("booker tiden"),
     parameters: {
@@ -60,11 +62,12 @@ const tools: NonNullable<LlmCreateParams["general_tools"]> = [
         location: { type: "string", enum: [...LOCATION_KEYS] },
         service: { type: "string", enum: [...SERVICE_KEYS] },
         name: { type: "string", description: "Kundens fulde navn" },
-        email: { type: "string", description: "Bekræftet e-mailadresse i normal form, fx anne.hansen@gmail.com. Udelad hvis kunden ikke vil oplyse den." },
+        callback_time: { type: "string", description: 'Hvornår kunden vil ringes op for at bekræfte tiden, med kundens egne ord, fx "i morgen formiddag"' },
+        email: { type: "string", description: "Kun hvis kunden selv har bedt om en bekræftelse på mail: adressen i normal form, fx anne.hansen@gmail.com" },
         phone: { type: "string", description: "Kun hvis kunden har oplyst et andet nummer end det, de ringer fra" },
         reason: { type: "string", description: "Kort årsag til besøget, fx ondt i lænden" },
       },
-      required: ["slot_start", "location", "service", "name"],
+      required: ["slot_start", "location", "service", "name", "callback_time"],
     },
   },
   {
@@ -104,7 +107,7 @@ function agentParams(llm: string): AgentCreateParams {
     agent_name: AGENT_NAME,
     response_engine: { type: "retell-llm", llm_id: llm },
     voice_id: voiceId ?? "",
-    language: "da-DK",
+    language: LANGUAGES,
     timezone: "Europe/Copenhagen",
     end_call_after_silence_ms: 30_000,
     max_call_duration_ms: 15 * 60_000,
@@ -123,9 +126,14 @@ async function main() {
   if (names.length > 15) console.log(`  … and ${names.length - 15} more`);
 
   console.log(`\nPlan (${apply ? "APPLY" : "dry run"}):`);
-  console.log(`  LLM:    ${llmId ? `update ${llmId}` : "create new"} — model ${model}, ${tools.length} tools, prompt ${prompt.length} chars`);
-  console.log(`  Agent:  ${agentId ? `update ${agentId}` : "create new"} — "${AGENT_NAME}", da-DK, voice ${voiceId ?? "(not set)"}`);
+  const updating = Boolean(llmId && agentId);
+  console.log(`  LLM:    ${updating ? `update ${llmId}` : "create new"} — model ${model}, ${tools.length} tools, prompt ${prompt.length} chars`);
+  console.log(`  Agent:  ${updating ? `update ${agentId} (new draft, then publish)` : "create new"} — "${AGENT_NAME}", ${[LANGUAGES].flat().join(" + ")}, voice ${voiceId ?? "(not set)"}`);
   for (const t of tools) console.log(`  Tool:   ${t.name}${"url" in t ? ` → ${t.url}` : ""}`);
+  const numbers = agentId ? await numbersFor(client, agentId) : [];
+  for (const n of numbers) {
+    console.log(`  Number: ${n.phone_number} (now on version ${versionOf(n, agentId!) ?? "latest"}) → move to the new version after publish`);
+  }
 
   if (!apply) {
     console.log("\nNothing was changed. Re-run with `npm run agent:sync -- --apply` to create/update.\n");
@@ -133,21 +141,71 @@ async function main() {
   }
   if (!voiceId) throw new Error("Set RETELL_VOICE_ID (see `npm run agent:voices`) before --apply");
 
-  const llm = llmId ? await client.llm.update(llmId, llmParams) : await client.llm.create(llmParams);
-  const agent = agentId
-    ? await client.agent.update(agentId, agentParams(llm.llm_id))
-    : await client.agent.create(agentParams(llm.llm_id));
-
-  try {
-    await client.agent.publish(agent.agent_id, { version: agent.version, version_title: new Date().toISOString() });
-    console.log(`\nPublished agent version ${agent.version}.`);
-  } catch (err) {
-    console.warn(`\nCould not publish automatically (${err instanceof Error ? err.message : err}). Publish it in the dashboard.`);
+  let ids: { llmId: string; agentId: string; version: number };
+  if (llmId && agentId) {
+    ids = await updateExisting(client, llmId, agentId);
+  } else {
+    const llm = await client.llm.create(llmParams);
+    const agent = await client.agent.create(agentParams(llm.llm_id));
+    ids = { llmId: llm.llm_id, agentId: agent.agent_id, version: agent.version };
   }
 
-  console.log(`\nDone. Add these to .env.local so the next sync updates instead of creating:`);
-  console.log(`RETELL_LLM_ID=${llm.llm_id}`);
-  console.log(`RETELL_AGENT_ID=${agent.agent_id}\n`);
+  try {
+    await client.agent.publish(ids.agentId, { version: ids.version, version_title: new Date().toISOString() });
+  } catch {
+    // Retell answers publish with an empty body that the SDK fails to parse; the check below is what counts.
+  }
+  const after = await client.agent.retrieve(ids.agentId, { version: ids.version });
+  console.log(
+    after.is_published
+      ? `\nPublished agent version ${ids.version}.`
+      : `\nVersion ${ids.version} is saved but NOT published. Publish it in the Retell dashboard.`,
+  );
+
+  // Numbers pinned to an older version keep answering with it until they are moved.
+  if (after.is_published) {
+    for (const n of numbers) {
+      const inbound_agents = (n.inbound_agents ?? []).map((a) =>
+        a.agent_id === ids.agentId ? { ...a, agent_version: ids.version } : a,
+      );
+      const updated = await client.phoneNumber.update(n.phone_number, { inbound_agents });
+      console.log(`Moved ${n.phone_number} to version ${versionOf(updated, ids.agentId)}.`);
+    }
+  }
+
+  if (!llmId || !agentId) {
+    console.log(`\nDone. Add these to .env.local so the next sync updates instead of creating:`);
+    console.log(`RETELL_LLM_ID=${ids.llmId}`);
+    console.log(`RETELL_AGENT_ID=${ids.agentId}\n`);
+  }
+}
+
+// Published versions are immutable, so edits go into a new draft copied from the latest version.
+async function updateExisting(client: Retell, llm: string, agent: string) {
+  let current = await client.agent.retrieve(agent);
+  if (current.is_published) {
+    await client.agent.createVersion(agent, { base_version: current.version });
+    current = await client.agent.retrieve(agent);
+    console.log(`\nCreated draft version ${current.version} from the published one.`);
+  }
+  const engine = current.response_engine;
+  const llmVersion = engine.type === "retell-llm" && typeof engine.version === "number" ? engine.version : undefined;
+  await client.llm.update(llm, { ...llmParams, version: llmVersion } as Parameters<typeof client.llm.update>[1]);
+  await client.agent.update(agent, {
+    ...agentParams(llm),
+    response_engine: { type: "retell-llm", llm_id: llm, version: llmVersion },
+    version: current.version,
+  } as Parameters<typeof client.agent.update>[1]);
+  return { llmId: llm, agentId: agent, version: current.version };
+}
+
+async function numbersFor(client: Retell, agent: string) {
+  const { items } = await client.phoneNumber.list({ limit: 100 });
+  return items.filter((n) => n.inbound_agents?.some((a) => a.agent_id === agent));
+}
+
+function versionOf(n: { inbound_agents?: { agent_id: string; agent_version?: string | number }[] | null }, agent: string) {
+  return n.inbound_agents?.find((a) => a.agent_id === agent)?.agent_version;
 }
 
 function required(name: string): string {

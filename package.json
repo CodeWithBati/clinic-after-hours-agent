@@ -12,7 +12,8 @@
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
     "agent:sync": "tsx --env-file=.env.local scripts/sync-agent.ts",
-    "agent:voices": "tsx --env-file=.env.local scripts/list-voices.ts"
+    "agent:voices": "tsx --env-file=.env.local scripts/list-voices.ts",
+    "number:import": "tsx --env-file=.env.local scripts/import-number.ts"
   },
   "dependencies": {
     "luxon": "^3.7.2",
