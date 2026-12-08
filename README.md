@@ -82,7 +82,14 @@ npm test          # vitest: date parsing, calendar, emails, signature check, boo
 npm run typecheck
 ```
 
-For local endpoint testing, run `npx vercel dev` with `RETELL_SKIP_SIGNATURE_CHECK=true` in `.env.local`. The skip is ignored on the production deployment.
+To test locally without Vercel, put your keys in `.env.local` and run two terminals:
+
+```bash
+npm run dev                                   # local API on http://localhost:3000
+npm run try:booking -- you@example.com        # checks slots, books the first one, sends both emails
+```
+
+`try:booking` signs its requests with `RETELL_API_KEY` when that is set. Otherwise, set `RETELL_SKIP_SIGNATURE_CHECK=true` (it is ignored on the production deployment). Run `BASE_URL=https://<your-app>.vercel.app npm run try:booking -- you@example.com` to test the deployed app the same way.
 
 ## Limits and notes
 
