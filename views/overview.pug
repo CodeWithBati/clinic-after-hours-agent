@@ -1,0 +1,68 @@
+extends shell
+
+block content
+  .page-head
+    p.eyebrow= today
+    h1= t("overview.title")
+
+  if callsError
+    +callsError
+  else
+    .tiles
+      each tile in tiles
+        .tile
+          .tile-value= tile.value
+          .tile-label= tile.label
+          if tile.hint
+            .tile-hint= tile.hint
+
+  .grid-2
+    section.card
+      .card-head
+        h2= t("overview.whoIn")
+        a.card-link(href="/schedule")= t("nav.schedule") + " →"
+      if onDuty.length
+        ul.people
+          each p in onDuty
+            li
+              span.dot.dot-on
+              span.person
+                strong= p.name
+                span.muted= p.role
+              span.person-detail= p.status.detail
+      else
+        p.muted= t("overview.nobody")
+      if notIn.length
+        h3.subhead= t("overview.notIn")
+        ul.people
+          each p in notIn
+            li
+              span.dot(class=`dot-${p.status.kind}`)
+              span.person
+                strong= p.name
+                span.muted= p.role
+              span.person-detail
+                = p.status.label
+                if p.status.detail
+                  |  · #{p.status.detail}
+
+    section.card
+      .card-head
+        h2= t("overview.latest")
+        a.card-link(href="/calls")= t("overview.allCalls") + " →"
+      if latest.length
+        ul.call-list
+          each c in latest
+            li
+              a(href=c.href)
+                span.call-main
+                  span.call-who
+                    strong= c.caller
+                    if c.isTest
+                      span.tag= t("calls.test")
+                  span.muted.small= c.when
+                  if c.snippet
+                    span.call-snippet= c.snippet
+                +outcome(c)
+      else if !callsError
+        p.muted= t("calls.empty")

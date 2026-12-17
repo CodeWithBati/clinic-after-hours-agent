@@ -1,0 +1,23 @@
+extends layout
+include mixins
+
+block body
+  main.login-wrap
+    .login-top
+      +langSwitch
+    .login-card
+      .brand.brand-center
+        +brand
+      h1= t("login.title")
+      p.muted= t("login.intro")
+      if notConfigured
+        p.alert= t("login.notConfigured")
+      else
+        if error
+          p.alert(role="alert")= error
+        form.stack(method="post" action="/login")
+          label(for="email")= t("login.email")
+          input#email(type="email" name="email" autocomplete="username" required autofocus value=email)
+          label(for="password")= t("login.password")
+          input#password(type="password" name="password" autocomplete="current-password" required)
+          button.button.button-primary(type="submit")= t("login.submit")

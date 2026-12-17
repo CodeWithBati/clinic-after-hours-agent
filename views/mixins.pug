@@ -1,0 +1,16 @@
+mixin langSwitch
+  nav.lang-switch(aria-label=t("lang.label"))
+    a(href=langLinks.da lang="da" hreflang="da" class={active: lang === "da"} aria-current=(lang === "da" ? "true" : undefined)) DA
+    a(href=langLinks.en lang="en" hreflang="en" class={active: lang === "en"} aria-current=(lang === "en" ? "true" : undefined)) EN
+
+mixin brand
+  span.brand-mark K
+  span.brand-text
+    span.brand-name= clinicName
+    span.brand-sub= t("brand.sub")
+
+mixin outcome(c)
+  span.badge(class=`badge-${c.outcome}`)= c.outcomeLabel
+
+mixin callsError
+  p.alert(role="alert")= t("calls.error")

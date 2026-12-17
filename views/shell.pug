@@ -1,0 +1,27 @@
+extends layout
+include mixins
+
+block body
+  header.topbar
+    .topbar-inner
+      a.brand(href="/")
+        +brand
+      nav.nav
+        a(href="/" class={active: active === "overview"})
+          span.nav-num 01
+          | #{t("nav.overview")}
+        a(href="/schedule" class={active: active === "schedule"})
+          span.nav-num 02
+          | #{t("nav.schedule")}
+        a(href="/calls" class={active: active === "calls"})
+          span.nav-num 03
+          | #{t("nav.calls")}
+      .topbar-end
+        +langSwitch
+        form.logout(method="post" action="/logout")
+          input(type="hidden" name="_csrf" value=csrf)
+          span.who= user
+          button.button.button-ghost(type="submit")= t("nav.logout")
+  .demo-banner= live ? t("banner.live") : t("banner.demo")
+  main.container
+    block content

@@ -1,0 +1,56 @@
+extends shell
+
+block content
+  .page-head
+    h1= t("schedule.title")
+    p.muted= t("schedule.intro")
+
+  .card.card-flush
+    .table-wrap
+      table.schedule
+        thead
+          tr
+            th= t("schedule.practitioner")
+            th= t("schedule.today")
+            each d in dayNames
+              th(class={today: d.today})= d.name
+            th= t("schedule.bookable")
+        tbody
+          each r in rows
+            tr(class={muted: !r.available})
+              td
+                strong= r.name
+                .muted= r.role
+                if r.away
+                  .away-note= r.away
+              td
+                span.badge(class=`status-${r.status.kind}`)= r.status.label
+                if r.status.detail
+                  .muted.small= r.status.detail
+              each d in r.days
+                td.shift(class={today: dayNames[d.day - 1].today})
+                  if d.hours
+                    form(method="post" action="/schedule/toggle")
+                      input(type="hidden" name="_csrf" value=csrf)
+                      input(type="hidden" name="practitioner" value=r.id)
+                      input(type="hidden" name="day" value=d.day)
+                      button.shift-button(type="submit" class={off: !d.on} title=(d.on ? t("schedule.takeOff") : t("schedule.putBack")))
+                        span.shift-hours= d.hours
+                        span.shift-loc= d.on ? d.location : t("schedule.dayOff")
+                  else
+                    span.muted –
+              td
+                form(method="post" action="/schedule/toggle")
+                  input(type="hidden" name="_csrf" value=csrf)
+                  input(type="hidden" name="practitioner" value=r.id)
+                  button.switch(type="submit" class={on: r.available} aria-pressed=(r.available ? "true" : "false"))
+                    span.switch-track
+                      span.switch-thumb
+                    span.switch-label= r.available ? t("schedule.available") : t("schedule.unavailable")
+
+  .schedule-foot
+    p.muted.small= t("schedule.note")
+    if changed
+      form(method="post" action="/schedule/reset")
+        input(type="hidden" name="_csrf" value=csrf)
+        button.button.button-ghost(type="submit")= t("schedule.reset")

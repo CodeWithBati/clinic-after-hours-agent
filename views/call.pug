@@ -1,0 +1,79 @@
+extends shell
+
+block content
+  a.back(href="/calls")= t("call.back")
+
+  .page-head
+    p.eyebrow #{call.when} · #{call.duration}
+    h1
+      = call.caller
+      if call.isTest
+        span.tag= t("calls.test")
+    if call.number
+      p.muted= call.number
+    +outcome(call)
+
+  .grid-2.grid-detail
+    .stack-col
+      section.card
+        h2= t("call.recording")
+        if call.audio
+          audio.player(controls preload="none" src=call.audio)
+        else
+          p.muted= t("call.noRecording")
+
+      section.card
+        h2= t("call.summary")
+        if call.summary
+          p= call.summary
+          if call.summaryFallback
+            p.muted.small= t("call.summaryFallback")
+        if call.booking
+          h3.subhead= t("call.booking")
+          if call.booking.failed
+            p.alert= t("call.bookingFailed")
+          dl.facts
+            if call.booking.service
+              dt= t("call.appointment")
+              dd= call.booking.service
+            if call.booking.location
+              dt= t("call.clinic")
+              dd= call.booking.location
+            if call.booking.when
+              dt= t("call.when")
+              dd= call.booking.when
+            if call.booking.reason
+              dt= t("call.reason")
+              dd= call.booking.reason
+            if call.booking.callbackTime
+              dt= t("call.callback")
+              dd= call.booking.callbackTime
+            dt= t("call.email")
+            dd= call.booking.email
+          if !call.booking.failed
+            p.note= t("call.confirmNote")
+        if call.message
+          h3.subhead= t("call.message")
+          dl.facts
+            if call.message.topic
+              dt= t("call.topic")
+              dd= call.message.topic
+            dt= t("call.messageText")
+            dd= call.message.text
+            if call.message.phone
+              dt= t("call.phone")
+              dd= call.message.phone
+
+    section.card
+      h2= t("call.transcript")
+      p.muted.small= t("call.transcriptNote")
+      if call.transcript.length
+        ol.transcript
+          each turn in call.transcript
+            li(class=turn.who)
+              span.speaker= turn.who === "agent" ? t("call.assistant") : t("call.caller")
+              p= turn.text
+          if call.outcome === "dropped"
+            li.system= t("call.hungUp")
+      else
+        p.muted= t("call.noTranscript")

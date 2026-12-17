@@ -1,0 +1,8 @@
+extends shell
+
+block content
+  .empty
+    p.eyebrow 404
+    h1= t("notFound.title")
+    p.muted= t("notFound.text")
+    a.button(href="/")= t("notFound.back")

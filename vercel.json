@@ -1,0 +1,8 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "framework": null,
+  "functions": {
+    "api/dashboard.ts": { "includeFiles": "views/**" }
+  },
+  "rewrites": [{ "source": "/((?!api/).*)", "destination": "/api/dashboard" }]
+}

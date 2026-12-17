@@ -112,6 +112,21 @@ function agentParams(llm: string): AgentCreateParams {
     end_call_after_silence_ms: 30_000,
     max_call_duration_ms: 15 * 60_000,
     boosted_keywords: ["Kiropraktorerne", "Valby", "Dragør", "kiropraktor", "fysioterapeut", "forundersøgelse", "snabel-a", "punktum"],
+    // After the call only: same one analysis unit per call. The presets are listed so the English summary stays.
+    post_call_analysis_data: [
+      { type: "system-presets", name: "call_summary" },
+      { type: "system-presets", name: "call_successful" },
+      { type: "system-presets", name: "user_sentiment" },
+      {
+        type: "string",
+        name: "resume_da", // read by src/dashboard/retell-calls.ts
+        description: "Et kort resumé af opkaldet på dansk til klinikkens personale: hvad den, der ringede, ville, og hvad der blev aftalt. 1–3 sætninger.",
+        examples: ["Ny patient med ondt i lænden. Booket til forundersøgelse i Valby og vil ringes op i morgen formiddag for at bekræfte tiden."],
+        required: false,
+      },
+    ],
+    // Recording and log links expire after 24 hours; the dashboard asks Retell for a fresh one on each play.
+    opt_in_signed_url: true,
   };
 }
 
@@ -129,6 +144,7 @@ async function main() {
   const updating = Boolean(llmId && agentId);
   console.log(`  LLM:    ${updating ? `update ${llmId}` : "create new"} — model ${model}, ${tools.length} tools, prompt ${prompt.length} chars`);
   console.log(`  Agent:  ${updating ? `update ${agentId} (new draft, then publish)` : "create new"} — "${AGENT_NAME}", ${[LANGUAGES].flat().join(" + ")}, voice ${voiceId ?? "(not set)"}`);
+  console.log("  After:  Retell's summary + a Danish summary (resume_da); recording links expire after 24 h");
   for (const t of tools) console.log(`  Tool:   ${t.name}${"url" in t ? ` → ${t.url}` : ""}`);
   const numbers = agentId ? await numbersFor(client, agentId) : [];
   for (const n of numbers) {

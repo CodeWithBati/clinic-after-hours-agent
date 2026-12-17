@@ -1,5 +1,6 @@
-// Local stand-in for Vercel: serves the api/ handlers on http://localhost:3000. Usage: npm run dev
+// Local stand-in for Vercel: serves the api/ handlers and the dashboard on http://localhost:3000. Usage: npm run dev
 import { createServer } from "node:http";
+import { createApp } from "../src/dashboard/app.js";
 
 type Handler = (request: Request) => Response | Promise<Response>;
 
@@ -11,9 +12,15 @@ const routes: Record<string, () => Promise<Handler>> = {
 };
 
 const port = Number(process.env.PORT ?? 3000);
+const dashboard = createApp();
 
 createServer(async (req, res) => {
   const url = new URL(req.url ?? "/", `http://localhost:${port}`);
+  // Same split as the rewrite in vercel.json: everything outside /api/ is the dashboard.
+  if (!url.pathname.startsWith("/api/")) {
+    dashboard(req, res);
+    return;
+  }
   const load = routes[`${req.method} ${url.pathname}`];
   if (!load) {
     res.writeHead(404, { "content-type": "text/plain" }).end("Not found");
@@ -36,4 +43,4 @@ createServer(async (req, res) => {
     console.error(err);
     res.writeHead(500, { "content-type": "text/plain" }).end("Internal error");
   }
-}).listen(port, () => console.log(`Local API on http://localhost:${port}  (try /api/health)`));
+}).listen(port, () => console.log(`Local API and dashboard on http://localhost:${port}  (try /api/health, or / to sign in)`));

@@ -1,0 +1,65 @@
+extends shell
+
+block content
+  .page-head
+    h1= t("calls.title")
+    p.muted= t("calls.intro")
+
+  if callsError
+    +callsError
+  else
+    .toolbar
+      .chips
+        a.chip(href=allHref class={active: !filter})
+          | #{t("calls.all")}
+          span.chip-count= total
+        each f in filters
+          a.chip(href=f.href class={active: filter === f.key})
+            | #{f.label}
+            span.chip-count= f.count
+      if hasTests
+        a.toggle-link(href=testsToggle.href)= testsToggle.label
+
+    .card.card-flush
+      .table-wrap
+        table.calls
+          thead
+            tr
+              th= t("calls.when")
+              th= t("calls.caller")
+              th= t("calls.summary")
+              th= t("calls.length")
+              th= t("calls.outcome")
+          tbody
+            each c in calls
+              tr
+                td.nowrap
+                  a.row-link(href=c.href)= c.when
+                td
+                  a.caller-link(href=c.href)
+                    strong= c.caller
+                  if c.isTest
+                    span.tag= t("calls.test")
+                  if c.number
+                    .muted.small= c.number
+                td.snippet
+                  if c.summaryFull
+                    //- Native popover: opens without JavaScript, closes on Esc or a click outside.
+                    button.summary-button(type="button" popovertarget=c.popoverId title=t("calls.showSummary"))= c.snippet
+                    .summary-popover(id=c.popoverId popover)
+                      .popover-head
+                        p.eyebrow #{c.when} · #{c.duration}
+                        button.popover-close(type="button" popovertarget=c.popoverId popovertargetaction="hide" aria-label=t("calls.close")) ×
+                      h3= c.caller
+                      p= c.summaryFull
+                      .popover-foot
+                        +outcome(c)
+                        a.button(href=c.href)= t("calls.openCall")
+                  else
+                    span.muted –
+                td.nowrap= c.duration
+                td
+                  +outcome(c)
+            else
+              tr
+                td.muted(colspan="5")= empty ? t("calls.empty") : t("calls.noneForFilter")
